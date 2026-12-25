@@ -107,10 +107,13 @@ For client projects and Odoo studios, I customize and extend this into productio
 
 ## Screenshots
 
-### Multi-Vehicle Route Map (OSRM + Directional Arrows)
+### 1. Odoo Integration (Fleet Menu Button)
+![Odoo Fleet with LockBox Logistics Menu](docs/odoo-fleet-menu.png)
+
+### 2. Multi-Vehicle Route Map (OSRM + Directional Arrows)
 ![Multi-Vehicle Route Map](docs/map-vehicle-1.png)
 
-### Printable A4 LIFO Load Sheet
+### 3. Printable A4 LIFO Load Sheet
 ![Printable A4 LIFO Load Sheet](docs/lifo-print.png)
 
 ---
