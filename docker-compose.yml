@@ -12,15 +12,15 @@ services:
       - APP_NAME=lb_logistics
 
   web:
-    image: odoo:latest
+    image: odoo:20.0
     depends_on:
       - db
     ports:
       - "8069:8069"
     environment:
       - HOST=db
-      - USER=odoo
-      - PASSWORD=myodoo_secret
+      - USER=${PG_USER:-odoo}
+      - PASSWORD=${PG_PASSWORD:-myodoo_secret}
     volumes:
       - odoo-web-data:/var/lib/odoo
 
@@ -28,8 +28,8 @@ services:
     image: postgres:16
     environment:
       - POSTGRES_DB=postgres
-      - POSTGRES_PASSWORD=myodoo_secret
-      - POSTGRES_USER=odoo
+      - POSTGRES_PASSWORD=${PG_PASSWORD:-myodoo_secret}
+      - POSTGRES_USER=${PG_USER:-odoo}
     volumes:
       - odoo-db-data:/var/lib/postgresql/data
 

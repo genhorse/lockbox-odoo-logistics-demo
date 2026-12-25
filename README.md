@@ -105,6 +105,16 @@ For client projects and Odoo studios, I customize and extend this into productio
 
 ---
 
+## Screenshots
+
+### Multi-Vehicle Route Map (OSRM + Directional Arrows)
+![Multi-Vehicle Route Map](docs/map-vehicle-1.png)
+
+### Printable A4 LIFO Load Sheet
+![Printable A4 LIFO Load Sheet](docs/lifo-print.png)
+
+---
+
 ## Contact
 
 Need a custom logistics or routing microservice for Odoo, or want to discuss licensing **LockBox Analytics**?
