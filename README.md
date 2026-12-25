@@ -47,8 +47,13 @@ This starts:
 * **PostgreSQL 16** (`db`)
 * **lb_logistics** on `http://localhost:8096`
 
-### 3. Seed demo partner coordinates (first run only)
-`lb_logistics` reads live `partner_latitude` and `partner_longitude` for picking IDs `1, 25, 26, 27, 28`. If your Odoo demo partners do not have coordinates yet, run:
+### 3. Initialize Odoo database, install apps, and seed coordinates (first run only)
+Because `docker-compose.yml` starts PostgreSQL with only the system `postgres` database, the `odoo` database must be created through Odoo's web UI first:
+
+1. Open `http://localhost:8069` in your browser.
+2. Create a database named **`odoo`** (check the **`Demo data`** box so sample pickings and vehicles are loaded).
+3. In **Apps**, activate **Inventory** and **Fleet**.
+4. Seed demo partner coordinates for picking IDs `1, 25, 26, 27, 28`:
 ```bash
 docker compose exec -T db psql -U odoo -d odoo < sql/demo_coordinates.sql
 ```
