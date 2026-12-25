@@ -1,0 +1,65 @@
+{
+  "depot": {
+    "name": "LockBox Main Depot",
+    "address": "Odoo Demo Depot (Louvain-la-Neuve, BE)",
+    "lat": 50.6697,
+    "lng": 4.6156
+  },
+  "vehicles": [
+    {
+      "license_plate": "1-ACK-205",
+      "name": "Nissan/Micra",
+      "category": "Compact",
+      "driver": "Marc Demo",
+      "max_weight_kg": 400,
+      "max_volume_m3": 1.0,
+      "length_cm": 115,
+      "width_cm": 100,
+      "height_cm": 85
+    },
+    {
+      "license_plate": "1-AUD-001",
+      "name": "Volkswagen/Golf 8",
+      "category": "Compact",
+      "driver": "Azure Interior, Nicole Ford",
+      "max_weight_kg": 480,
+      "max_volume_m3": 1.24,
+      "length_cm": 140,
+      "width_cm": 105,
+      "height_cm": 85
+    },
+    {
+      "license_plate": "1-BMW-001",
+      "name": "Renault/Clio",
+      "category": "Compact",
+      "driver": "The Jackson Group, Toni Rhodes",
+      "max_weight_kg": 420,
+      "max_volume_m3": 1.07,
+      "length_cm": 125,
+      "width_cm": 100,
+      "height_cm": 85
+    },
+    {
+      "license_plate": "1-MER-001",
+      "name": "Toyota/Corolla TS",
+      "category": "Estate",
+      "driver": "Azure Interior, Brandon Freeman",
+      "max_weight_kg": 560,
+      "max_volume_m3": 1.61,
+      "length_cm": 175,
+      "width_cm": 108,
+      "height_cm": 85
+    },
+    {
+      "license_plate": "1-SYN-404",
+      "name": "Ford/Focus",
+      "category": "Sedan",
+      "driver": "Gemini Furniture, Oscar Morgan",
+      "max_weight_kg": 500,
+      "max_volume_m3": 1.35,
+      "length_cm": 150,
+      "width_cm": 105,
+      "height_cm": 85
+    }
+  ]
+}

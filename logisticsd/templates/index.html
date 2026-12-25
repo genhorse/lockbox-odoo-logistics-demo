@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>LockBox Logistics (lb_logistics)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; }
+    header { padding: 12px 20px; background: #1e293b; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 18px; color: #f8fafc; }
+    .header-actions { display: flex; gap: 10px; align-items: center; }
+    .badge { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #10b981; color: #0f172a; font-weight: 700; }
+    .badge-route { background: #38bdf8; }
+    .print-btn { font-size: 12px; padding: 6px 12px; border-radius: 6px; background: #f8fafc; color: #0f172a; text-decoration: none; font-weight: 600; }
+    select { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 13px; margin-bottom: 6px; }
+    .layout { display: grid; grid-template-columns: 400px 1fr; height: calc(100vh - 53px); }
+    .sidebar { padding: 14px; overflow-y: auto; border-right: 1px solid #334155; background: #0f172a; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
+    .card h2 { margin: 0 0 8px 0; font-size: 12px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em; }
+    .spec-line { font-size: 12px; color: #cbd5e1; margin-top: 4px; }
+    .over { color: #f87171; font-weight: 700; }
+    .stop-item { padding: 8px 0; border-bottom: 1px solid #334155; font-size: 13px; }
+    .stop-item:last-child { border-bottom: none; }
+    .stop-pin {
+      width: 26px; height: 26px; border-radius: 50%;
+      background: #0ea5e9; color: #ffffff; font-weight: 700; font-size: 12px;
+      display: flex; align-items: center; justify-content: center;
+      border: 2px solid #ffffff; box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+    }
+    .depot-pin {
+      width: 30px; height: 30px; border-radius: 6px;
+      background: #f59e0b; color: #0f172a; font-weight: 800; font-size: 12px;
+      display: flex; align-items: center; justify-content: center;
+      border: 2px solid #ffffff; box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+    }
+    #map { width: 100%; height: 100%; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>LockBox Logistics &mdash; lb_logistics</h1>
+    <div class="header-actions">
+      <a class="print-btn" id="printLink" href="/print" target="_blank">Print Load Sheet (A4)</a>
+      <span class="badge badge-route" id="routeBadge">routing</span>
+    </div>
+  </header>
+  <div class="layout">
+    <div class="sidebar">
+      <div class="card">
+        <h2 id="fleetTitle">Assigned Routes (Multi-Vehicle Plan)</h2>
+        <select id="vehicleSelect"></select>
+        <div class="spec-line" id="truckDriver"></div>
+        <div class="spec-line" id="truckDims"></div>
+        <div class="spec-line" id="truckCap"></div>
+        <div class="spec-line" id="routeDist"></div>
+      </div>
+      <div class="card">
+        <h2>LIFO Cargo Layout (Proportional by Volume)</h2>
+        <div id="cargoSvg"></div>
+      </div>
+      <div class="card">
+        <h2>Delivery Sequence</h2>
+        <div id="stopList"></div>
+      </div>
+    </div>
+    <div id="map"></div>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet-polylinedecorator@1.6.0/dist/leaflet.polylineDecorator.js"></script>
+  <script>
+    let map = null;
+    let routeLayer = null;
+    const params = new URLSearchParams(window.location.search);
+    let currentPlate = params.get('vehicle') || '';
+
+    function renderPlan(plan) {
+      const s = plan.vehicle_spec;
+      currentPlate = s.license_plate;
+      document.getElementById('routeBadge').textContent = plan.route_mode;
+      document.getElementById('printLink').href = '/print?vehicle=' + encodeURIComponent(currentPlate);
+
+      const routes = plan.routes || [];
+      document.getElementById('fleetTitle').textContent =
+        'Assigned Routes (' + routes.length + ' of ' + plan.vehicles.length + ' vehicles used)';
+
+      const sel = document.getElementById('vehicleSelect');
+      sel.innerHTML = '';
+      routes.forEach(rt => {
+        const v = rt.vehicle_spec;
+        const wPctOpt = Math.round((rt.total_weight_kg / v.max_weight_kg) * 100);
+        const opt = document.createElement('option');
+        opt.value = v.license_plate;
+        opt.textContent = v.license_plate + ' — ' + v.name + ' [' + rt.stops.length + ' drops, ' + wPctOpt + '% w]';
+        if (v.license_plate === currentPlate) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      sel.onchange = () => loadPlan(sel.value);
+
+      document.getElementById('truckDriver').textContent = 'Driver: ' + s.driver;
+      document.getElementById('truckDims').textContent =
+        'Cargo bay: ' + s.length_cm + ' x ' + s.width_cm + ' x ' + s.height_cm + ' cm';
+      const wPct = Math.round((plan.total_weight_kg / s.max_weight_kg) * 100);
+      const vPct = Math.round((plan.total_volume_m3 / s.max_volume_m3) * 100);
+      const wCls = wPct > 100 ? 'over' : '';
+      const vCls = vPct > 100 ? 'over' : '';
+      document.getElementById('truckCap').innerHTML =
+        'Weight: <span class="' + wCls + '">' + plan.total_weight_kg + '/' + s.max_weight_kg + ' kg (' + wPct + '%)</span> | ' +
+        'Vol: <span class="' + vCls + '">' + plan.total_volume_m3 + '/' + s.max_volume_m3 + ' m&sup3; (' + vPct + '%)</span>';
+      document.getElementById('routeDist').textContent = 'Total distance: ' + plan.total_dist_km + ' km';
+
+      const sorted = [...plan.stops].sort((a, b) => a.load_order - b.load_order);
+      const colors = ['#0ea5e9', '#6366f1', '#10b981', '#f59e0b', '#ef4444'];
+      const totalV = plan.total_volume_m3 || 1;
+      let x = 6;
+      const w = 336;
+      let rects = '';
+      sorted.forEach((st, i) => {
+        const bw = (st.volume_m3 / totalV) * w;
+        const cx = x + bw / 2;
+        rects += '<rect x="' + x.toFixed(1) + '" y="22" width="' + bw.toFixed(1) + '" height="54" fill="' + colors[i % colors.length] + '" stroke="#1e293b" stroke-width="1.5"/>';
+        rects += '<text x="' + cx.toFixed(1) + '" y="46" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">#' + st.load_order + '</text>';
+        rects += '<text x="' + cx.toFixed(1) + '" y="62" text-anchor="middle" font-size="9" fill="#f8fafc">' + st.weight_kg + 'kg</text>';
+        x += bw;
+      });
+      document.getElementById('cargoSvg').innerHTML =
+        '<svg viewBox="0 0 348 84" width="100%">' +
+        '<text x="6" y="14" font-size="10" fill="#94a3b8">&larr; Cab (Load #1)</text>' +
+        '<text x="342" y="14" text-anchor="end" font-size="10" fill="#94a3b8">Doors (Unload #1) &rarr;</text>' +
+        rects + '</svg>';
+
+      const listEl = document.getElementById('stopList');
+      listEl.innerHTML = '';
+
+      if (!map) {
+        map = L.map('map').setView([plan.depot.lat, plan.depot.lng], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+      }
+      if (routeLayer) map.removeLayer(routeLayer);
+      routeLayer = L.layerGroup().addTo(map);
+
+      const depotIcon = L.divIcon({
+        className: '',
+        html: '<div class="depot-pin">D</div>',
+        iconSize: [30, 30],
+        iconAnchor: [15, 15]
+      });
+      L.marker([plan.depot.lat, plan.depot.lng], { icon: depotIcon }).addTo(routeLayer)
+        .bindPopup('<b>' + plan.depot.name + '</b><br>' + plan.depot.address);
+
+      plan.stops.forEach(st => {
+        const stopIcon = L.divIcon({
+          className: '',
+          html: '<div class="stop-pin">' + st.sequence + '</div>',
+          iconSize: [26, 26],
+          iconAnchor: [13, 13]
+        });
+        L.marker([st.lat, st.lng], { icon: stopIcon }).addTo(routeLayer)
+          .bindPopup('<b>Drop #' + st.sequence + ': ' + st.partner + '</b><br>' + st.name + '<br>' + st.load_slot);
+
+        const item = document.createElement('div');
+        item.className = 'stop-item';
+        item.innerHTML = '<strong>Drop #' + st.sequence + ' &middot; ' + st.partner + '</strong><br>' +
+                         '<span>' + st.name + ' &mdash; ' + st.load_slot + ' (' + st.weight_kg + ' kg, ' + st.volume_m3 + ' m&sup3;)</span>';
+        listEl.appendChild(item);
+      });
+
+      const roadPoints = (plan.route_geometry && plan.route_geometry.length > 1)
+        ? plan.route_geometry
+        : [[plan.depot.lat, plan.depot.lng], ...plan.stops.map(s => [s.lat, s.lng]), [plan.depot.lat, plan.depot.lng]];
+
+      const routeLine = L.polyline(roadPoints, {
+        color: '#0284c7',
+        weight: 4,
+        opacity: 0.92
+      }).addTo(routeLayer);
+
+      if (L.polylineDecorator && L.Symbol && L.Symbol.arrowHead) {
+        L.polylineDecorator(routeLine, {
+          patterns: [
+            {
+              offset: 28,
+              repeat: 75,
+              symbol: L.Symbol.arrowHead({
+                pixelSize: 13,
+                polygon: true,
+                pathOptions: {
+                  color: '#0f172a',
+                  weight: 1.5,
+                  fillColor: '#f59e0b',
+                  fillOpacity: 1
+                }
+              })
+            }
+          ]
+        }).addTo(routeLayer);
+      }
+
+      map.fitBounds(routeLine.getBounds(), { padding: [36, 36] });
+    }
+
+    function loadPlan(plate) {
+      const url = plate ? '/api/v1/plan?vehicle=' + encodeURIComponent(plate) : '/api/v1/plan';
+      fetch(url)
+        .then(r => r.json())
+        .then(renderPlan);
+    }
+
+    loadPlan(currentPlate);
+  </script>
+</body>
+</html>
