@@ -9,6 +9,7 @@ Built as a public engineering demo by **Gennadiy Konev** (ex-Oracle Senior Appli
 ## Why an External Go Service?
 
 Standard Odoo includes Inventory (`stock_picking`) and Fleet, but does not ship with multi-vehicle route planning, road-distance optimization, or proportional LIFO cargo layouts. Running heavy routing and bin-packing math in a small, static Go container next to Odoo keeps the ERP core clean, fast, and easy to upgrade.
+* **Odoo version agnostic:** Reads only standard, long-standing PostgreSQL fields (`stock_picking.id`, `name`, `state`, `partner_id` and `res_partner.name`, `partner_latitude`, `partner_longitude`). Works out of the box across Odoo versions (pinned to `odoo:20.0` in this demo compose stack for reproducibility).
 
 ---
 
@@ -68,10 +69,18 @@ With the default `logisticsd/fleet_specs.json` and sample cargo estimates (`415 
 
 ### 5. Add a button inside Odoo (no custom module required)
 To let dispatchers open the map straight from Odoo's menu bar:
+
 1. Activate **Developer Mode** in Odoo (`Settings -> Activate the developer mode`).
-2. Go to **Settings -> Technical -> Actions -> Server Actions** (or **Menu Items**).
-3. Create a **URL Action** (`ir.actions.act_url`) pointing to `http://localhost:8096` (Target: `New Window`).
-4. Attach it to a **Menu Item** under **Inventory** (e.g., `Logistics Map (LIFO)`).
+2. Go to **Settings -> Technical -> User Interface -> Menu Items** and click **New**.
+3. Fill in the menu item fields:
+   * **Menu:** `LockBox Logistics`
+   * **Parent Menu:** `Fleet` (or `Inventory`)
+   * **Sequence:** `20`
+   * **Action:** choose **`ir.actions.act_url`**, then click **Create and Edit...** (or create the action inline) with:
+     * **Action Name:** `LockBox Logistics`
+     * **Target Window:** `New Window` (`new`)
+     * **Action URL:** `http://localhost:8096`
+4. Save both records and refresh the page (`F5`) — **LockBox Logistics** will appear in the top menu bar.
 
 ---
 
